@@ -1,4 +1,4 @@
-﻿# Build Log — TokenTrim (by Meterline)
+# Build Log — TokenTrim (by Meterline)
 
 ## Day 1
 2026-12-15
@@ -14,3 +14,11 @@
 **Learned:** Applying cost levers sequentially (downgrade -> prompt caching -> batch pricing -> smart routing -> Meterline 20% committed discount) on the recommended model prevents double-counting overlapping discounts, and pinning Vitest to v3 keeps Node 20 @types/node compatibility clean.
 **Stuck on:** PowerShell pipe-character mangling on an initial one-liner and vitest v5 peer-dependency range against @types/node@20; resolved by writing files via Node scripts and installing vitest@^3.2.4.
 **Tomorrow:** Build the multi-line workload input form with localStorage persistence, implement the plain-English Gemini intake API with Zod schema validation, fallback handling, and hard daily spend/rate limits, and document prompts in PROMPTS.md.
+
+## Day 3
+2026-12-17
+**Hours worked:** 2.5
+**Shipped today:** Created PROMPTS.md, implemented /api/parse-workload with Gemini structured JSON output, Zod validation, IP rate limiting, an 8s timeout, a hard $5/day spend cap, and manual fallback, and built the multi-line workload input + results UI with localStorage persistence.
+**Learned:** React 19 lint rules (react-hooks/set-state-in-effect) favor useSyncExternalStore over synchronous setState inside useEffect for localStorage state, and Next.js 16 Turbopack uses @tailwindcss/postcss without an extra turbopack loader rule.
+**Stuck on:** PowerShell template-literal escaping, a UTF-8 BOM on package.json, and a stale @tailwindcss/turbopack rule in next.config.ts; resolved by writing BOM-free UTF-8 files and removing the extra loader rule so next build passes.
+**Tomorrow:** Set up Neon PostgreSQL persistence, add /api/health and scenario storage, and write README.md and RETRO.md.

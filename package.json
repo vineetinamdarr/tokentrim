@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "tokentrim",
   "version": "0.1.0",
   "private": true,
@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
