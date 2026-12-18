@@ -26,15 +26,7 @@
 ## Day 4
 2026-12-18
 **Hours worked:** 2
-**Shipped today:** Added Neon schema (db/schema.sql), src/lib/db.ts, /api/health, /api/scenarios, /api/scenarios/[id], and /api/leads. Upgraded WorkloadOptimizer.tsx with Save & Share links, lever savings bars, and spend-tiered CTAs. Wrote .env.example, README.md, and RETRO.md.
-**Learned:** Recomputing totals server-side inside POST /api/scenarios avoids trusting client payloads, and graceful fallbacks keep CI green without secrets.
-**Stuck on:** PowerShell truncated a multi-line here-string; switched to string arrays written via UTF8Encoding($false).
-**Tomorrow:** Wire Neon + GEMINI_API_KEY on deploy host and run end-to-end smoke tests.
-
-## Day 5 — Live Deployment, Gemini Migration & UI Polish (Dec 18, 2026)
-
-- **Vercel + Neon Production Deploy:** Live at `https://tokentrim-self.vercel.app`. Applied `db/schema.sql` to Neon Postgres (`scenarios` and `leads` tables) and verified `/api/health` returns `geminiConfigured: true`, `dbConfigured: true`, and `dbConnected: true`.
-- **AI Workload Parser Fix:** Switched `/api/parse-workload` to `gemini-3.5-flash-lite` to resolve deprecation errors. Verified end-to-end extraction with amber `INF` badges and deterministic cost recalculation.
-- **Dark Telemetry UI Overhaul:** Applied obsidian surface tokens (`#0A0A0C` / `#111114`), architectural grid + SVG noise grain, Space Grotesk / Inter / JetBrains Mono typography, bento KPI summary card, sequential lever bars, and `prefers-reduced-motion` staggered reveals.
-- **UI Fixes:** Removed light outer wrapper in `page.tsx`, fixed non-circular Tailwind v4 font variables, shortened Quality Bar dropdown labels (`Balanced (Tier 1–2)`, `Cheapest (Tier 1–3)`), and capped non-zero bill reduction display below `100%`.
-- **Verified Flows:** Live AI parse, Neon `Save & Share` scenario link, and spend-tiered CTA branches (`HIGH-SPEND TIER` and `LEAN SPEND`) tested on production.
+**Shipped today:** Added Neon schema (db/schema.sql), src/lib/db.ts, /api/health, /api/scenarios, /api/scenarios/[id], and /api/leads. Upgraded WorkloadOptimizer.tsx with Save & Share links, lever savings bars, and spend-tiered CTAs. Wrote .env.example, README.md, and RETRO.md. Deployed live to Vercel (`https://tokentrim-self.vercel.app`) with Neon Postgres initialized and `/api/health` returning `geminiConfigured: true`, `dbConfigured: true`, and `dbConnected: true`. Switched `/api/parse-workload` to `gemini-3.5-flash-lite` to fix deprecation errors, verified end-to-end AI extraction with amber `INF` badges, tested live `Save & Share` scenario links and spend-tiered CTA branches (`HIGH-SPEND TIER` and `LEAN SPEND`), and shipped the dark telemetry UI overhaul (obsidian `#0A0A0C` / `#111114` surfaces, architectural grid + SVG grain, Space Grotesk / Inter / JetBrains Mono font pairing, bento KPI card, `prefers-reduced-motion` staggered reveals, non-zero `<100%` reduction cap, and shortened Quality Bar labels).
+**Learned:** Recomputing totals server-side inside `POST /api/scenarios` avoids trusting client payloads, graceful fallbacks keep CI green without secrets, and Tailwind v4 requires non-circular font variable names alongside a dark root wrapper in `page.tsx`.
+**Stuck on:** PowerShell truncated a multi-line here-string (switched to string arrays written via `UTF8Encoding($false)`); initial `/api/parse-workload` fallback from deprecated `gemini-2.5-flash` (fixed by migrating to `gemini-3.5-flash-lite`); and a light outer wrapper in `page.tsx` showing behind the new dark cards (removed and bound fonts cleanly).
+**Tomorrow:** Final submission review and desktop/mobile spot-check before the deadline.
