@@ -61,7 +61,7 @@ const SYSTEM_INSTRUCTION = [
   "Allowed valid modelIds:",
   "- OpenAI: gpt-4.1, gpt-4o, gpt-4o-mini",
   "- Anthropic: claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5",
-  "- Google: gemini-2.5-pro, gemini-2.5-flash, gemini-2.5-flash-lite",
+  "- Google: gemini-2.5-pro, gemini-3.5-flash-lite, gemini-3.5-flash-lite-lite",
   "- Mistral: mistral-large-latest, mistral-medium-latest, mistral-small-latest",
   "- DeepSeek: deepseek-reasoner, deepseek-chat, deepseek-chat-lite",
   "- Groq: llama-3.3-70b-versatile, llama-4-scout-17b-16e, llama-3.1-8b-instant",
@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const geminiRes = await fetch(endpoint, {
       method: 'POST',
