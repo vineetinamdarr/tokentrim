@@ -9,11 +9,16 @@ import {
   RotateCcw,
   ArrowRight,
   CheckCircle2,
+  Share2,
+  Copy,
+  Check,
+  Mail,
 } from 'lucide-react';
 import { MODELS, PROVIDERS, ProviderId, QualityRequirement, TaskType } from '@/lib/models';
 import { optimizeWorkload, WorkloadLineInput } from '@/lib/costEngine';
 
 const STORAGE_KEY = 'tokentrim_workloads_v1';
+const STORAGE_EVENT = 'tokentrim-storage-change';
 
 interface EditableLine extends WorkloadLineInput {
   inferredFields?: string[];
@@ -65,32 +70,6 @@ const DEFAULT_LINES: EditableLine[] = [
   },
 ];
 
-function fmtUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: value < 10 ? 2 : 0,
-  }).format(value);
-}
-
-function createBlankLine(): EditableLine {
-  return {
-    id: 'line-' + Math.random().toString(36).slice(2, 9),
-    label: 'New Workload',
-    provider: 'openai',
-    modelId: 'gpt-4o',
-    requestsPerMonth: 50000,
-    avgInputTokens: 1500,
-    avgOutputTokens: 350,
-    taskType: 'chat',
-    qualityRequirement: 'good_enough',
-    cachedPrefixPct: 0,
-    batchEligiblePct: 0,
-    inferredFields: [],
-  };
-}
-
-const STORAGE_EVENT = 'tokentrim-storage-change';
 let cachedRawJson: string | null | undefined = undefined;
 let cachedParsedLines: EditableLine[] = [];
 
@@ -141,6 +120,32 @@ function subscribeStorage(callback: () => void): () => void {
     window.removeEventListener(STORAGE_EVENT, callback);
   };
 }
+
+function fmtUsd(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: value < 10 ? 2 : 0,
+  }).format(value);
+}
+
+function createBlankLine(): EditableLine {
+  return {
+    id: 'line-' + Math.random().toString(36).slice(2, 9),
+    label: 'New Workload',
+    provider: 'openai',
+    modelId: 'gpt-4o',
+    requestsPerMonth: 50000,
+    avgInputTokens: 1500,
+    avgOutputTokens: 350,
+    taskType: 'chat',
+    qualityRequirement: 'good_enough',
+    cachedPrefixPct: 0,
+    batchEligiblePct: 0,
+    inferredFields: [],
+  };
+}
+
 export default function WorkloadOptimizer() {
   const lines = useSyncExternalStore(
     subscribeStorage,
@@ -152,13 +157,45 @@ export default function WorkloadOptimizer() {
     const next = typeof updater === 'function' ? updater(current) : updater;
     writeStoredLines(next);
   };
+
   const [promptText, setPromptText] = useState('');
   const [parsing, setParsing] = useState(false);
   const [parseNotice, setParseNotice] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
 
+  const [savingScenario, setSavingScenario] = useState(false);
+  const [shareInfo, setShareInfo] = useState<{ id: string; url: string } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadNote, setLeadNote] = useState('');
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+  const [leadStatus, setLeadStatus] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+
   useEffect(() => {
-    writeStoredLines(lines);
-  }, [lines]);
+    if (typeof window === 'undefined') return;
+    const scenarioId = new URLSearchParams(window.location.search).get('scenario');
+    if (!scenarioId) return;
+
+    let cancelled = false;
+    fetch('/api/scenarios/' + encodeURIComponent(scenarioId))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.lines) && data.lines.length > 0) {
+          writeStoredLines(data.lines);
+          setParseNotice({
+            type: 'info',
+            text: 'Loaded shared scenario "' + (data.title || scenarioId) + '". Edit any line to recalculate.',
+          });
+        }
+      })
+      .catch(() => {
+        // leave current local lines intact
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const result = useMemo(() => optimizeWorkload(lines), [lines]);
 
@@ -192,6 +229,8 @@ export default function WorkloadOptimizer() {
   function resetDefaults() {
     setLines(DEFAULT_LINES);
     setParseNotice(null);
+    setShareInfo(null);
+    setShareError(null);
   }
 
   async function handleParseWorkload() {
@@ -234,6 +273,109 @@ export default function WorkloadOptimizer() {
     }
   }
 
+  async function handleSaveShare() {
+    setSavingScenario(true);
+    setShareError(null);
+    setShareInfo(null);
+    try {
+      const res = await fetch('/api/scenarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: lines[0]?.label || 'TokenTrim Estimate',
+          lines,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setShareError(data.error || 'Could not save scenario.');
+        return;
+      }
+      const fullUrl = window.location.origin + data.sharePath;
+      setShareInfo({ id: data.id, url: fullUrl });
+    } catch {
+      setShareError('Network error while saving scenario.');
+    } finally {
+      setSavingScenario(false);
+    }
+  }
+
+  async function handleCopyShareUrl() {
+    if (!shareInfo) return;
+    try {
+      await navigator.clipboard.writeText(shareInfo.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  const ctaTier: 'enterprise_call' | 'report_email' | 'price_alert' =
+    result.currentMonthlySpend >= 1000
+      ? 'enterprise_call'
+      : result.currentMonthlySpend >= 50
+        ? 'report_email'
+        : 'price_alert';
+
+  const ctaCopy =
+    ctaTier === 'enterprise_call'
+      ? {
+          badge: 'High-Spend Optimization',
+          heading: 'Book a Meterline architecture review',
+          body: 'At ' + fmtUsd(result.currentMonthlySpend) + '/mo current spend, committed capacity + smart routing typically unlock the largest savings.',
+          button: 'Request Review',
+        }
+      : ctaTier === 'report_email'
+        ? {
+            badge: 'Mid-Tier Workload',
+            heading: 'Send this breakdown to your inbox',
+            body: 'Get a clean summary of model swaps, caching prefixes, and batch opportunities to share with your team.',
+            button: 'Email Report',
+          }
+        : {
+            badge: 'Lean Spend',
+            heading: 'Get alerted when model prices drop',
+            body: 'Your monthly spend is under $50/mo, so committed enterprise contracts likely aren’t worth the overhead yet. Subscribe for price-drop alerts instead.',
+            button: 'Set Price Alert',
+          };
+
+  async function handleLeadSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!leadEmail.trim()) {
+      setLeadStatus({ type: 'error', text: 'Enter a valid email address.' });
+      return;
+    }
+    setLeadSubmitting(true);
+    setLeadStatus(null);
+    try {
+      const res = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: leadEmail.trim(),
+          monthlySpendUsd: Number(result.currentMonthlySpend.toFixed(2)),
+          monthlySavingsUsd: Number(result.totalMonthlySavingsWithMeterline.toFixed(2)),
+          tier: ctaTier,
+          note: leadNote.trim(),
+          scenarioId: shareInfo?.id ?? null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLeadStatus({ type: 'error', text: data.error || 'Could not submit request.' });
+        return;
+      }
+      setLeadStatus({ type: 'ok', text: 'Saved! We will follow up with your optimization details.' });
+      setLeadEmail('');
+      setLeadNote('');
+    } catch {
+      setLeadStatus({ type: 'error', text: 'Network error while submitting request.' });
+    } finally {
+      setLeadSubmitting(false);
+    }
+  }
+
   const isInferred = (line: EditableLine, field: string) =>
     Boolean(line.inferredFields?.includes(field));
 
@@ -241,6 +383,15 @@ export default function WorkloadOptimizer() {
     result.currentMonthlySpend > 0
       ? Math.round((result.totalMonthlySavingsWithMeterline / result.currentMonthlySpend) * 100)
       : 0;
+
+  const leverEntries = [
+    { label: '1. Downgrade', amount: result.leverTotals.downgrade, color: 'bg-indigo-600' },
+    { label: '2. Caching', amount: result.leverTotals.caching, color: 'bg-sky-600' },
+    { label: '3. Batch API', amount: result.leverTotals.batch, color: 'bg-teal-600' },
+    { label: '4. Routing', amount: result.leverTotals.routing, color: 'bg-amber-500' },
+    { label: '5. Meterline 20%', amount: result.leverTotals.meterlineCommitted, color: 'bg-emerald-600' },
+  ];
+  const maxLever = Math.max(1, ...leverEntries.map((l) => l.amount));
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -257,15 +408,53 @@ export default function WorkloadOptimizer() {
               Model 18 frontier, mid-tier, and small models across 6 providers with deterministic non-double-counted savings.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={resetDefaults}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Sample
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSaveShare}
+              disabled={savingScenario}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              {savingScenario ? 'Saving...' : 'Save & Share'}
+            </button>
+            <button
+              type="button"
+              onClick={resetDefaults}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Sample
+            </button>
+          </div>
         </div>
+
+        {(shareInfo || shareError) && (
+          <div
+            className={
+              'mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ' +
+              (shareError
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900')
+            }
+          >
+            {shareError ? (
+              <span>{shareError}</span>
+            ) : shareInfo ? (
+              <>
+                <span className="truncate font-mono">{shareInfo.url}</span>
+                <button
+                  type="button"
+                  onClick={handleCopyShareUrl}
+                  className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-800"
+                >
+                  {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copied ? 'Copied' : 'Copy Link'}
+                </button>
+              </>
+            ) : null}
+          </div>
+        )}
       </header>
 
       <section className="mb-8 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5">
@@ -298,8 +487,8 @@ export default function WorkloadOptimizer() {
             className={
               'mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-xs ' +
               (parseNotice.type === 'error'
-                ? 'bg-amber-50 text-amber-900 border border-amber-200'
-                : 'bg-emerald-50 text-emerald-900 border border-emerald-200')
+                ? 'border border-amber-200 bg-amber-50 text-amber-900'
+                : 'border border-emerald-200 bg-emerald-50 text-emerald-900')
             }
           >
             {parseNotice.type === 'error' ? (
@@ -539,22 +728,25 @@ export default function WorkloadOptimizer() {
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="mb-3 text-sm font-semibold text-slate-900">
+          <h3 className="mb-4 text-sm font-semibold text-slate-900">
             Sequential Savings by Lever (No Double-Counting)
           </h3>
-          <div className="grid gap-3 sm:grid-cols-5">
-            {[
-              ['1. Downgrade', result.leverTotals.downgrade],
-              ['2. Caching', result.leverTotals.caching],
-              ['3. Batch API', result.leverTotals.batch],
-              ['4. Routing', result.leverTotals.routing],
-              ['5. Meterline 20%', result.leverTotals.meterlineCommitted],
-            ].map(([label, amount]) => (
-              <div key={String(label)} className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[11px] font-medium text-slate-500">{label}</p>
-                <p className="mt-1 text-base font-semibold text-slate-900">{fmtUsd(Number(amount))}/mo</p>
-              </div>
-            ))}
+          <div className="space-y-3">
+            {leverEntries.map((lever) => {
+              const widthPct = lever.amount > 0 ? Math.max(4, Math.round((lever.amount / maxLever) * 100)) : 0;
+              return (
+                <div key={lever.label} className="grid grid-cols-[135px_1fr_90px] items-center gap-3 text-xs">
+                  <span className="font-medium text-slate-700">{lever.label}</span>
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={'h-full rounded-full transition-all ' + lever.color}
+                      style={{ width: widthPct + '%' }}
+                    />
+                  </div>
+                  <span className="text-right font-semibold text-slate-900">{fmtUsd(lever.amount)}/mo</span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -600,6 +792,49 @@ export default function WorkloadOptimizer() {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+            {ctaCopy.badge}
+          </span>
+          <h3 className="mt-2 text-lg font-semibold text-slate-900">{ctaCopy.heading}</h3>
+          <p className="mt-1 text-sm text-slate-600">{ctaCopy.body}</p>
+          <form onSubmit={handleLeadSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <input
+              type="email"
+              required
+              value={leadEmail}
+              onChange={(e) => setLeadEmail(e.target.value)}
+              placeholder="you@company.com"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={leadNote}
+              onChange={(e) => setLeadNote(e.target.value)}
+              placeholder="Optional note (e.g., latency target)"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={leadSubmitting}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Mail className="h-4 w-4" />
+              {leadSubmitting ? 'Sending...' : ctaCopy.button}
+            </button>
+          </form>
+          {leadStatus && (
+            <p
+              className={
+                'mt-3 text-xs font-medium ' +
+                (leadStatus.type === 'ok' ? 'text-emerald-700' : 'text-amber-800')
+              }
+            >
+              {leadStatus.text}
+            </p>
+          )}
         </div>
       </section>
     </div>

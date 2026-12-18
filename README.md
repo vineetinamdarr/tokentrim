@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TokenTrim — LLM API Cost Optimizer
 
-## Getting Started
+TokenTrim helps engineering teams estimate and reduce LLM API spend across **18 models and 6 providers** (OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq). It combines optional plain-English AI intake (`gemini-2.5-flash`) with a **deterministic, sequential cost engine** so optimization levers are never double-counted.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Deterministic Sequential Optimization:** Downgrade -> Prompt Caching -> Batch API -> Smart Routing -> Meterline committed capacity (20% off remaining spend).
+- **Plain-English AI Intake (`/api/parse-workload`):** Gemini structured JSON output + Zod validation (`parseAndValidateIntake`) with amber `inferred` badges for human review.
+- **Guardrails & Fallbacks:** 1,200-char cap, per-IP rate limiting, 8s timeout, $5.00/day estimated spend cap, and automatic `fallbackToManual: true` when `GEMINI_API_KEY` is unset or fails.
+- **Persistence & Sharing:** Automatic `localStorage` persistence via `useSyncExternalStore` plus optional Neon PostgreSQL shareable scenarios (`/?scenario=<id>`) and spend-tiered CTA capture (`$1,000+/mo`, `$50–$999/mo`, `<$50/mo`).
+- **Visual Breakdown:** Proportional lever savings bars and top-3 alternative model comparisons per workload line.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Next.js 16.5.2 (App Router, Turbopack), TypeScript, Tailwind CSS v4 (`@tailwindcss/postcss`), Lucide React
+- Zod, Vitest 3.2.7 (9 passing unit tests), Neon PostgreSQL (`@neondatabase/serverless`), GitHub Actions CI
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Endpoints
 
-## Learn More
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/api/health` | `GET` | Service status + env/DB connectivity check |
+| `/api/parse-workload` | `POST` | Extracts 1–8 structured workload lines via Gemini |
+| `/api/scenarios` | `POST` | Recomputes savings server-side and saves scenario in Neon |
+| `/api/scenarios/[id]` | `GET` | Loads a saved scenario by ID |
+| `/api/leads` | `POST` | Persists spend-tiered CTA email submissions |
 
-To learn more about Next.js, take a look at the following resources:
+## Local Setup
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. `npm install`
+2. `cp .env.example .env.local` (add optional `GEMINI_API_KEY` and `DATABASE_URL`; apply `db/schema.sql` in Neon once).
+3. `npm run dev`
+4. Verify: `npm run lint && npm run typecheck && npm test && npm run build`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Docs
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `PRICING_SOURCES.md`, `MODEL_TIERS.md`, `PROMPTS.md`, `TESTS.md`, `BUILD_LOG.md`, `RETRO.md`

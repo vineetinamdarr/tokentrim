@@ -22,3 +22,11 @@
 **Learned:** React 19 lint rules (react-hooks/set-state-in-effect) favor useSyncExternalStore over synchronous setState inside useEffect for localStorage state, and Next.js 16 Turbopack uses @tailwindcss/postcss without an extra turbopack loader rule.
 **Stuck on:** PowerShell template-literal escaping, a UTF-8 BOM on package.json, and a stale @tailwindcss/turbopack rule in next.config.ts; resolved by writing BOM-free UTF-8 files and removing the extra loader rule so next build passes.
 **Tomorrow:** Set up Neon PostgreSQL persistence, add /api/health and scenario storage, and write README.md and RETRO.md.
+
+## Day 4
+2026-12-18
+**Hours worked:** 2
+**Shipped today:** Added Neon schema (db/schema.sql), src/lib/db.ts, /api/health, /api/scenarios, /api/scenarios/[id], and /api/leads. Upgraded WorkloadOptimizer.tsx with Save & Share links, lever savings bars, and spend-tiered CTAs. Wrote .env.example, README.md, and RETRO.md.
+**Learned:** Recomputing totals server-side inside POST /api/scenarios avoids trusting client payloads, and graceful fallbacks keep CI green without secrets.
+**Stuck on:** PowerShell truncated a multi-line here-string; switched to string arrays written via UTF8Encoding($false).
+**Tomorrow:** Wire Neon + GEMINI_API_KEY on deploy host and run end-to-end smoke tests.
