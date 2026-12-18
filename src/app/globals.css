@@ -14,11 +14,12 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-sans), system-ui, sans-serif;
-  --font-display: var(--font-display), system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
+html { background-color: #0A0A0C; color-scheme: dark; }
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);

@@ -4,24 +4,24 @@ import './globals.css';
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  variable: '--font-display',
+  variable: '--font-space-grotesk',
   weight: ['500', '600', '700'],
 });
 
 const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-sans',
+  variable: '--font-inter',
   weight: ['400', '500', '600'],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  variable: '--font-mono',
+  variable: '--font-jetbrains-mono',
   weight: ['400', '500', '600', '700'],
 });
 
 export const metadata: Metadata = {
-  title: 'TokenTrim — LLM API Cost Telemetry & Optimizer',
+  title: 'TokenTrim â€” LLM API Cost Telemetry & Optimizer',
   description:
     'Deterministic sequential LLM cost optimization across 18 models and 6 providers. Zero double-counting.',
 };
