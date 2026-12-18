@@ -13,6 +13,8 @@ import {
   Copy,
   Check,
   Mail,
+  Activity,
+  Terminal,
 } from 'lucide-react';
 import { MODELS, PROVIDERS, ProviderId, QualityRequirement, TaskType } from '@/lib/models';
 import { optimizeWorkload, WorkloadLineInput } from '@/lib/costEngine';
@@ -26,7 +28,7 @@ interface EditableLine extends WorkloadLineInput {
 
 const TASK_OPTIONS: { value: TaskType; label: string }[] = [
   { value: 'chat', label: 'Chat / Assistant' },
-  { value: 'classification', label: 'Classification / Tagging' },
+  { value: 'classification', label: 'Classification' },
   { value: 'summarisation', label: 'Summarisation' },
   { value: 'code', label: 'Code Generation' },
   { value: 'rag', label: 'RAG / Grounded Q&A' },
@@ -34,9 +36,9 @@ const TASK_OPTIONS: { value: TaskType; label: string }[] = [
 ];
 
 const QUALITY_OPTIONS: { value: QualityRequirement; label: string }[] = [
-  { value: 'must_stay_frontier', label: 'Must stay frontier (Tier 1)' },
-  { value: 'good_enough', label: 'Good enough is fine (Tier 1-2)' },
-  { value: 'cheapest_that_works', label: 'Cheapest that works (Tier 1-3)' },
+  { value: 'must_stay_frontier', label: 'Frontier (Tier 1)' },
+  { value: 'good_enough', label: 'Balanced (Tier 1–2)' },
+  { value: 'cheapest_that_works', label: 'Cheapest (Tier 1–3)' },
 ];
 
 const DEFAULT_LINES: EditableLine[] = [
@@ -321,20 +323,20 @@ export default function WorkloadOptimizer() {
   const ctaCopy =
     ctaTier === 'enterprise_call'
       ? {
-          badge: 'High-Spend Optimization',
+          badge: 'HIGH-SPEND TIER',
           heading: 'Book a Meterline architecture review',
           body: 'At ' + fmtUsd(result.currentMonthlySpend) + '/mo current spend, committed capacity + smart routing typically unlock the largest savings.',
           button: 'Request Review',
         }
       : ctaTier === 'report_email'
         ? {
-            badge: 'Mid-Tier Workload',
+            badge: 'MID-TIER WORKLOAD',
             heading: 'Send this breakdown to your inbox',
             body: 'Get a clean summary of model swaps, caching prefixes, and batch opportunities to share with your team.',
             button: 'Email Report',
           }
         : {
-            badge: 'Lean Spend',
+            badge: 'LEAN SPEND',
             heading: 'Get alerted when model prices drop',
             body: 'Your monthly spend is under $50/mo, so committed enterprise contracts likely aren’t worth the overhead yet. Subscribe for price-drop alerts instead.',
             button: 'Set Price Alert',
@@ -379,41 +381,47 @@ export default function WorkloadOptimizer() {
   const isInferred = (line: EditableLine, field: string) =>
     Boolean(line.inferredFields?.includes(field));
 
-  const savingsPct =
+  const rawSavingsPct =
     result.currentMonthlySpend > 0
-      ? Math.round((result.totalMonthlySavingsWithMeterline / result.currentMonthlySpend) * 100)
+      ? (result.totalMonthlySavingsWithMeterline / result.currentMonthlySpend) * 100
       : 0;
+  const savingsPct =
+    result.optimisedMonthlySpendWithMeterline > 0 && rawSavingsPct >= 99.5
+      ? Math.min(99.9, Number(rawSavingsPct.toFixed(1)))
+      : Math.round(rawSavingsPct);
 
   const leverEntries = [
-    { label: '1. Downgrade', amount: result.leverTotals.downgrade, color: 'bg-indigo-600' },
-    { label: '2. Caching', amount: result.leverTotals.caching, color: 'bg-sky-600' },
-    { label: '3. Batch API', amount: result.leverTotals.batch, color: 'bg-teal-600' },
-    { label: '4. Routing', amount: result.leverTotals.routing, color: 'bg-amber-500' },
-    { label: '5. Meterline 20%', amount: result.leverTotals.meterlineCommitted, color: 'bg-emerald-600' },
+    { label: '01 Downgrade', amount: result.leverTotals.downgrade, color: 'bg-zinc-200' },
+    { label: '02 Caching', amount: result.leverTotals.caching, color: 'bg-zinc-400' },
+    { label: '03 Batch API', amount: result.leverTotals.batch, color: 'bg-emerald-500/70' },
+    { label: '04 Routing', amount: result.leverTotals.routing, color: 'bg-amber-400/80' },
+    { label: '05 Meterline 20%', amount: result.leverTotals.meterlineCommitted, color: 'bg-emerald-400' },
   ];
   const maxLever = Math.max(1, ...leverEntries.map((l) => l.amount));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-8 border-b border-slate-200 pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              TokenTrim by Meterline
-            </span>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              LLM API Cost Optimizer
+    <div className="relative min-h-screen">
+      <div className="tt-grain" aria-hidden="true" />
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        <header className="tt-enter mb-10 flex flex-col gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium tracking-wider text-emerald-300">
+              <Activity className="h-3 w-3" />
+              TOKENTRIM / BY METERLINE
+            </div>
+            <h1 className="font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              Cut LLM API spend without breaking production.
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Model 18 frontier, mid-tier, and small models across 6 providers with deterministic non-double-counted savings.
+            <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
+              Deterministic telemetry across 18 models and 6 providers. Sequential optimization prevents double-counting every dollar.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleSaveShare}
               disabled={savingScenario}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="tt-btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
             >
               <Share2 className="h-3.5 w-3.5" />
               {savingScenario ? 'Saving...' : 'Save & Share'}
@@ -421,21 +429,21 @@ export default function WorkloadOptimizer() {
             <button
               type="button"
               onClick={resetDefaults}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset Sample
             </button>
           </div>
-        </div>
+        </header>
 
         {(shareInfo || shareError) && (
           <div
             className={
-              'mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ' +
+              'tt-enter mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ' +
               (shareError
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-900')
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200')
             }
           >
             {shareError ? (
@@ -446,345 +454,436 @@ export default function WorkloadOptimizer() {
                 <button
                   type="button"
                   onClick={handleCopyShareUrl}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-800"
+                  className="tt-btn-accent inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11px] font-semibold"
                 >
                   {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                  {copied ? 'Copied' : 'Copy Link'}
+                  {copied ? 'COPIED' : 'COPY LINK'}
                 </button>
               </>
             ) : null}
           </div>
         )}
-      </header>
 
-      <section className="mb-8 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5">
-        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-indigo-950">
-          <Sparkles className="h-4 w-4 text-indigo-600" />
-          Describe your workload in plain English (optional)
-        </div>
-        <textarea
-          value={promptText}
-          onChange={(e) => setPromptText(e.target.value)}
-          rows={3}
-          maxLength={1200}
-          placeholder="Example: We run a customer support chatbot on Claude Opus (~40k requests/mo, 70% repeated system prompt) and an overnight ticket tagger on GPT-4o (150k requests/mo, cheapest model is fine)."
-          className="w-full rounded-xl border border-indigo-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-        />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-slate-500">{promptText.length}/1200 characters</span>
-          <button
-            type="button"
-            onClick={handleParseWorkload}
-            disabled={parsing}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Sparkles className="h-4 w-4" />
-            {parsing ? 'Extracting...' : 'Auto-fill with AI'}
-          </button>
-        </div>
-        {parseNotice && (
-          <div
-            className={
-              'mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-xs ' +
-              (parseNotice.type === 'error'
-                ? 'border border-amber-200 bg-amber-50 text-amber-900'
-                : 'border border-emerald-200 bg-emerald-50 text-emerald-900')
-            }
-          >
-            {parseNotice.type === 'error' ? (
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-            ) : (
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-            )}
-            <span>{parseNotice.text}</span>
-          </div>
-        )}
-      </section>
-
-      <section className="mb-8">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Workload Lines ({lines.length}/8)
-          </h2>
-          <button
-            type="button"
-            onClick={addLine}
-            disabled={lines.length >= 8}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Line
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          {lines.map((line, index) => {
-            const providerModels = MODELS.filter((m) => m.provider === line.provider);
-            return (
-              <div
-                key={line.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-              >
-                <div className="mb-4 flex items-center justify-between gap-2">
-                  <input
-                    type="text"
-                    value={line.label}
-                    onChange={(e) => updateLine(line.id, 'label', e.target.value)}
-                    placeholder={'Workload ' + (index + 1)}
-                    className="w-full max-w-sm rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeLine(line.id)}
-                    disabled={lines.length <= 1}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
-                    aria-label="Remove line"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Provider
-                      {isInferred(line, 'provider') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <select
-                      value={line.provider}
-                      onChange={(e) => updateLine(line.id, 'provider', e.target.value as ProviderId)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                    >
-                      {PROVIDERS.map((p) => (
-                        <option key={p.id} value={p.id}>{p.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Current Model
-                      {isInferred(line, 'modelId') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <select
-                      value={line.modelId}
-                      onChange={(e) => updateLine(line.id, 'modelId', e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                    >
-                      {providerModels.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name} (${m.inputPer1M}/${m.outputPer1M})</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Task Type
-                      {isInferred(line, 'taskType') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <select
-                      value={line.taskType}
-                      onChange={(e) => updateLine(line.id, 'taskType', e.target.value as TaskType)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                    >
-                      {TASK_OPTIONS.map((t) => (
-                        <option key={t.value} value={t.value}>{t.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Quality Bar
-                      {isInferred(line, 'qualityRequirement') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <select
-                      value={line.qualityRequirement}
-                      onChange={(e) => updateLine(line.id, 'qualityRequirement', e.target.value as QualityRequirement)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                    >
-                      {QUALITY_OPTIONS.map((q) => (
-                        <option key={q.value} value={q.value}>{q.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Requests / Month
-                      {isInferred(line, 'requestsPerMonth') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={line.requestsPerMonth}
-                      onChange={(e) => updateLine(line.id, 'requestsPerMonth', Math.max(0, Number(e.target.value)))}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Avg Input Tokens
-                      {isInferred(line, 'avgInputTokens') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={line.avgInputTokens}
-                      onChange={(e) => updateLine(line.id, 'avgInputTokens', Math.max(0, Number(e.target.value)))}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      Avg Output Tokens
-                      {isInferred(line, 'avgOutputTokens') && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">inferred</span>
-                      )}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={line.avgOutputTokens}
-                      onChange={(e) => updateLine(line.id, 'avgOutputTokens', Math.max(0, Number(e.target.value)))}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
-                        Cache %
-                        {isInferred(line, 'cachedPrefixPct') && (
-                          <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800">inf</span>
-                        )}
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={line.cachedPrefixPct}
-                        onChange={(e) => updateLine(line.id, 'cachedPrefixPct', Math.min(100, Math.max(0, Number(e.target.value))))}
-                        className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
-                        Batch %
-                        {isInferred(line, 'batchEligiblePct') && (
-                          <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800">inf</span>
-                        )}
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={line.batchEligiblePct}
-                        onChange={(e) => updateLine(line.id, 'batchEligiblePct', Math.min(100, Math.max(0, Number(e.target.value))))}
-                        className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                </div>
+        <section className="tt-enter tt-delay-1 mb-8 grid gap-4 lg:grid-cols-12">
+          <div className="tt-panel rounded-2xl p-6 lg:col-span-5 flex flex-col justify-between">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                Projected Monthly Bill
+              </p>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="font-mono text-5xl font-bold tracking-tight text-emerald-400 tabular-nums">
+                  {fmtUsd(result.optimisedMonthlySpendWithMeterline)}
+                </span>
+                <span className="font-mono text-sm text-zinc-500 line-through tabular-nums">
+                  {fmtUsd(result.currentMonthlySpend)}
+                </span>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-300 tabular-nums">
+                -{savingsPct}% total reduction with Meterline (20% off)
+              </p>
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
+              <div>
+                <p className="font-mono text-[11px] text-zinc-500">Direct APIs</p>
+                <p className="mt-0.5 font-mono text-xl font-semibold text-white tabular-nums">
+                  {fmtUsd(result.optimisedMonthlySpend)}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] text-zinc-500">Est. Annual Saved</p>
+                <p className="mt-0.5 font-mono text-xl font-semibold text-emerald-300 tabular-nums">
+                  {fmtUsd(result.totalAnnualSavingsWithMeterline)}
+                </p>
+              </div>
+            </div>
+          </div>
 
-      <section className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">Current Monthly Spend</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{fmtUsd(result.currentMonthlySpend)}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">Optimised (Direct APIs)</p>
-            <p className="mt-1 text-2xl font-bold text-indigo-700">{fmtUsd(result.optimisedMonthlySpend)}</p>
-          </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="text-xs font-medium text-emerald-800">With Meterline (20% off)</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-900">{fmtUsd(result.optimisedMonthlySpendWithMeterline)}</p>
-            <p className="mt-0.5 text-xs text-emerald-700">{savingsPct}% total reduction</p>
-          </div>
-          <div className="rounded-2xl border border-slate-900 bg-slate-900 p-5 text-white">
-            <p className="text-xs font-medium text-slate-300">Est. Annual Savings</p>
-            <p className="mt-1 text-2xl font-bold">{fmtUsd(result.totalAnnualSavingsWithMeterline)}</p>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="mb-4 text-sm font-semibold text-slate-900">
-            Sequential Savings by Lever (No Double-Counting)
-          </h3>
-          <div className="space-y-3">
-            {leverEntries.map((lever) => {
-              const widthPct = lever.amount > 0 ? Math.max(4, Math.round((lever.amount / maxLever) * 100)) : 0;
-              return (
-                <div key={lever.label} className="grid grid-cols-[135px_1fr_90px] items-center gap-3 text-xs">
-                  <span className="font-medium text-slate-700">{lever.label}</span>
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="tt-panel rounded-2xl p-6 lg:col-span-7 flex flex-col justify-between">
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="font-display text-sm font-semibold tracking-tight text-white">
+                  Sequential Savings by Lever
+                </h2>
+                <span className="font-mono text-[11px] text-zinc-500">NO DOUBLE-COUNTING</span>
+              </div>
+              <div className="space-y-3.5">
+                {leverEntries.map((lever) => {
+                  const widthPct =
+                    lever.amount > 0 ? Math.max(3, Math.round((lever.amount / maxLever) * 100)) : 0;
+                  return (
                     <div
-                      className={'h-full rounded-full transition-all ' + lever.color}
-                      style={{ width: widthPct + '%' }}
-                    />
+                      key={lever.label}
+                      className="grid grid-cols-[128px_1fr_88px] items-center gap-3 text-xs"
+                    >
+                      <span className="font-mono text-[11px] text-zinc-400">{lever.label}</span>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className={'h-full rounded-full transition-all duration-500 ' + lever.color}
+                          style={{ width: widthPct + '%' }}
+                        />
+                      </div>
+                      <span className="text-right font-mono text-xs font-medium text-white tabular-nums">
+                        {fmtUsd(lever.amount)}/mo
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="tt-enter tt-delay-2 tt-panel mb-10 rounded-2xl p-5 sm:p-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-mono text-xs font-medium text-zinc-200">
+              <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+              PLAIN-ENGLISH WORKLOAD INTAKE
+            </div>
+            <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+              {promptText.length}/1200
+            </span>
+          </div>
+          <textarea
+            value={promptText}
+            onChange={(e) => setPromptText(e.target.value)}
+            rows={2}
+            maxLength={1200}
+            placeholder="e.g. Support chatbot on Claude Opus (~40k reqs/mo, 70% repeated system prompt) + overnight tagger on GPT-4o (150k reqs/mo, cheapest model is fine)."
+            className="tt-input w-full rounded-xl p-3.5 text-sm text-zinc-100 placeholder:text-zinc-600"
+          />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-zinc-500">
+              Inferred parameters are highlighted in amber for review before relying on estimates.
+            </p>
+            <button
+              type="button"
+              onClick={handleParseWorkload}
+              disabled={parsing}
+              className="tt-btn-accent inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {parsing ? 'Extracting...' : 'Auto-fill with AI'}
+            </button>
+          </div>
+          {parseNotice && (
+            <div
+              className={
+                'mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ' +
+                (parseNotice.type === 'error'
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200')
+              }
+            >
+              {parseNotice.type === 'error' ? (
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              )}
+              <span>{parseNotice.text}</span>
+            </div>
+          )}
+        </section>
+
+        <section className="tt-enter tt-delay-3 mb-10">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-display text-lg font-semibold tracking-tight text-white">
+              Workload Lines{' '}
+              <span className="font-mono text-sm font-normal text-zinc-500">
+                ({lines.length}/8)
+              </span>
+            </h2>
+            <button
+              type="button"
+              onClick={addLine}
+              disabled={lines.length >= 8}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:border-white/25 hover:bg-white/[0.08] disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Line
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {lines.map((line, index) => {
+              const providerModels = MODELS.filter((m) => m.provider === line.provider);
+              return (
+                <div key={line.id} className="tt-panel tt-panel-hover rounded-2xl p-5">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div className="flex flex-1 items-center gap-3">
+                      <span className="font-mono text-[11px] text-zinc-600 tabular-nums">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <input
+                        type="text"
+                        value={line.label}
+                        onChange={(e) => updateLine(line.id, 'label', e.target.value)}
+                        placeholder={'Workload ' + (index + 1)}
+                        className="tt-input w-full max-w-sm rounded-lg px-3 py-1.5 font-display text-sm font-semibold text-white"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeLine(line.id)}
+                      disabled={lines.length <= 1}
+                      className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-30"
+                      aria-label="Remove line"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <span className="text-right font-semibold text-slate-900">{fmtUsd(lever.amount)}/mo</span>
+
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Provider
+                        {isInferred(line, 'provider') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        value={line.provider}
+                        onChange={(e) => updateLine(line.id, 'provider', e.target.value as ProviderId)}
+                        className="tt-input w-full rounded-lg px-2.5 py-2 text-sm"
+                      >
+                        {PROVIDERS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Current Model
+                        {isInferred(line, 'modelId') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        value={line.modelId}
+                        onChange={(e) => updateLine(line.id, 'modelId', e.target.value)}
+                        className="tt-input w-full rounded-lg px-2.5 py-2 text-sm"
+                      >
+                        {providerModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} (${m.inputPer1M}/${m.outputPer1M})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Task Type
+                        {isInferred(line, 'taskType') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        value={line.taskType}
+                        onChange={(e) => updateLine(line.id, 'taskType', e.target.value as TaskType)}
+                        className="tt-input w-full rounded-lg px-2.5 py-2 text-sm"
+                      >
+                        {TASK_OPTIONS.map((t) => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Quality Bar
+                        {isInferred(line, 'qualityRequirement') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        value={line.qualityRequirement}
+                        onChange={(e) =>
+                          updateLine(line.id, 'qualityRequirement', e.target.value as QualityRequirement)
+                        }
+                        className="tt-input w-full rounded-lg px-2.5 py-2 text-sm"
+                      >
+                        {QUALITY_OPTIONS.map((q) => (
+                          <option key={q.value} value={q.value}>
+                            {q.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Requests / Mo
+                        {isInferred(line, 'requestsPerMonth') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={line.requestsPerMonth}
+                        onChange={(e) =>
+                          updateLine(line.id, 'requestsPerMonth', Math.max(0, Number(e.target.value)))
+                        }
+                        className="tt-input w-full rounded-lg px-2.5 py-2 font-mono text-sm tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Avg Input Tokens
+                        {isInferred(line, 'avgInputTokens') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={line.avgInputTokens}
+                        onChange={(e) =>
+                          updateLine(line.id, 'avgInputTokens', Math.max(0, Number(e.target.value)))
+                        }
+                        className="tt-input w-full rounded-lg px-2.5 py-2 font-mono text-sm tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                        Avg Output Tokens
+                        {isInferred(line, 'avgOutputTokens') && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                            INF
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={line.avgOutputTokens}
+                        onChange={(e) =>
+                          updateLine(line.id, 'avgOutputTokens', Math.max(0, Number(e.target.value)))
+                        }
+                        className="tt-input w-full rounded-lg px-2.5 py-2 font-mono text-sm tabular-nums"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                          Cache %
+                          {isInferred(line, 'cachedPrefixPct') && (
+                            <span className="rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                              INF
+                            </span>
+                          )}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={line.cachedPrefixPct}
+                          onChange={(e) =>
+                            updateLine(
+                              line.id,
+                              'cachedPrefixPct',
+                              Math.min(100, Math.max(0, Number(e.target.value)))
+                            )
+                          }
+                          className="tt-input w-full rounded-lg px-2 py-2 font-mono text-sm tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                          Batch %
+                          {isInferred(line, 'batchEligiblePct') && (
+                            <span className="rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                              INF
+                            </span>
+                          )}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={line.batchEligiblePct}
+                          onChange={(e) =>
+                            updateLine(
+                              line.id,
+                              'batchEligiblePct',
+                              Math.min(100, Math.max(0, Number(e.target.value)))
+                            )
+                          }
+                          className="tt-input w-full rounded-lg px-2 py-2 font-mono text-sm tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        <div className="space-y-4">
+        <section className="space-y-4">
+          <h2 className="font-display text-lg font-semibold tracking-tight text-white">
+            Model Recommendations
+          </h2>
           {result.lines.map((item) => (
-            <div key={item.lineId} className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <div key={item.lineId} className="tt-panel rounded-2xl p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h4 className="text-base font-semibold text-slate-900">{item.label}</h4>
-                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                    <span className="font-medium">{item.currentModel.name}</span>
-                    <ArrowRight className="h-3 w-3" />
-                    <span className="font-semibold text-indigo-700">{item.recommendedModel.name}</span>
+                  <h3 className="font-display text-base font-semibold text-white">{item.label}</h3>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-400">
+                    <span>{item.currentModel.name}</span>
+                    <ArrowRight className="h-3 w-3 text-zinc-600" />
+                    <span className="font-semibold text-emerald-400">{item.recommendedModel.name}</span>
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-slate-500 line-through">{fmtUsd(item.currentMonthlyCost)}/mo</p>
-                  <p className="text-lg font-bold text-emerald-700">{fmtUsd(item.optimisedMonthlyCostWithMeterline)}/mo</p>
+                  <p className="font-mono text-xs text-zinc-500 line-through tabular-nums">
+                    {fmtUsd(item.currentMonthlyCost)}/mo
+                  </p>
+                  <p className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
+                    {fmtUsd(item.optimisedMonthlyCostWithMeterline)}/mo
+                  </p>
                 </div>
               </div>
-              <p className="mt-3 text-sm text-slate-700">{item.reason}</p>
-              <div className="mt-4 overflow-x-auto">
+              <p className="mt-3 text-sm leading-relaxed text-zinc-300">{item.reason}</p>
+              <div className="mt-5 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="pb-2 font-medium">Model Option</th>
-                      <th className="pb-2 font-medium">Provider</th>
-                      <th className="pb-2 font-medium">Base Cost/mo</th>
-                      <th className="pb-2 font-medium">Tier & Trade-off</th>
+                    <tr className="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                      <th className="pb-2.5 pr-4 font-medium">Model</th>
+                      <th className="pb-2.5 pr-4 font-medium">Provider</th>
+                      <th className="pb-2.5 pr-4 font-medium">Base / Mo</th>
+                      <th className="pb-2.5 font-medium">Tier & Trade-off</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {item.topThreeOptions.map((opt) => (
-                      <tr key={opt.modelId}>
-                        <td className="py-2 font-medium text-slate-900">{opt.modelName}</td>
-                        <td className="py-2 text-slate-600">{opt.providerLabel}</td>
-                        <td className="py-2 font-semibold text-slate-900">{fmtUsd(opt.monthlyCost)}</td>
-                        <td className="py-2 text-slate-600">{opt.tradeOff}</td>
+                      <tr key={opt.modelId} className="transition-colors hover:bg-white/[0.02]">
+                        <td className="py-2.5 pr-4 font-medium text-white">{opt.modelName}</td>
+                        <td className="py-2.5 pr-4 text-zinc-400">{opt.providerLabel}</td>
+                        <td className="py-2.5 pr-4 font-mono font-semibold text-zinc-100 tabular-nums">
+                          {fmtUsd(opt.monthlyCost)}
+                        </td>
+                        <td className="py-2.5 text-zinc-400">{opt.tradeOff}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -792,51 +891,53 @@ export default function WorkloadOptimizer() {
               </div>
             </div>
           ))}
-        </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-            {ctaCopy.badge}
-          </span>
-          <h3 className="mt-2 text-lg font-semibold text-slate-900">{ctaCopy.heading}</h3>
-          <p className="mt-1 text-sm text-slate-600">{ctaCopy.body}</p>
-          <form onSubmit={handleLeadSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <input
-              type="email"
-              required
-              value={leadEmail}
-              onChange={(e) => setLeadEmail(e.target.value)}
-              placeholder="you@company.com"
-              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-            <input
-              type="text"
-              value={leadNote}
-              onChange={(e) => setLeadNote(e.target.value)}
-              placeholder="Optional note (e.g., latency target)"
-              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={leadSubmitting}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Mail className="h-4 w-4" />
-              {leadSubmitting ? 'Sending...' : ctaCopy.button}
-            </button>
-          </form>
-          {leadStatus && (
-            <p
-              className={
-                'mt-3 text-xs font-medium ' +
-                (leadStatus.type === 'ok' ? 'text-emerald-700' : 'text-amber-800')
-              }
-            >
-              {leadStatus.text}
-            </p>
-          )}
-        </div>
-      </section>
+          <div className="tt-panel mt-8 rounded-2xl border-emerald-500/20 p-6 sm:p-8">
+            <span className="inline-flex items-center rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-zinc-300">
+              {ctaCopy.badge}
+            </span>
+            <h3 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white">
+              {ctaCopy.heading}
+            </h3>
+            <p className="mt-1.5 max-w-2xl text-sm text-zinc-400">{ctaCopy.body}</p>
+            <form onSubmit={handleLeadSubmit} className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <input
+                type="email"
+                required
+                value={leadEmail}
+                onChange={(e) => setLeadEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="tt-input flex-1 rounded-lg px-3.5 py-2.5 text-sm placeholder:text-zinc-600"
+              />
+              <input
+                type="text"
+                value={leadNote}
+                onChange={(e) => setLeadNote(e.target.value)}
+                placeholder="Optional note (e.g., latency target)"
+                className="tt-input flex-1 rounded-lg px-3.5 py-2.5 text-sm placeholder:text-zinc-600"
+              />
+              <button
+                type="submit"
+                disabled={leadSubmitting}
+                className="tt-btn-primary inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {leadSubmitting ? 'Sending...' : ctaCopy.button}
+              </button>
+            </form>
+            {leadStatus && (
+              <p
+                className={
+                  'mt-3 font-mono text-xs ' +
+                  (leadStatus.type === 'ok' ? 'text-emerald-400' : 'text-amber-300')
+                }
+              >
+                {leadStatus.text}
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
