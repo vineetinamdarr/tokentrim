@@ -30,3 +30,11 @@
 **Learned:** Recomputing totals server-side inside POST /api/scenarios avoids trusting client payloads, and graceful fallbacks keep CI green without secrets.
 **Stuck on:** PowerShell truncated a multi-line here-string; switched to string arrays written via UTF8Encoding($false).
 **Tomorrow:** Wire Neon + GEMINI_API_KEY on deploy host and run end-to-end smoke tests.
+
+## Day 5 — Live Deployment, Gemini Migration & UI Polish (Dec 18, 2026)
+
+- **Vercel + Neon Production Deploy:** Live at `https://tokentrim-self.vercel.app`. Applied `db/schema.sql` to Neon Postgres (`scenarios` and `leads` tables) and verified `/api/health` returns `geminiConfigured: true`, `dbConfigured: true`, and `dbConnected: true`.
+- **AI Workload Parser Fix:** Switched `/api/parse-workload` to `gemini-3.5-flash-lite` to resolve deprecation errors. Verified end-to-end extraction with amber `INF` badges and deterministic cost recalculation.
+- **Dark Telemetry UI Overhaul:** Applied obsidian surface tokens (`#0A0A0C` / `#111114`), architectural grid + SVG noise grain, Space Grotesk / Inter / JetBrains Mono typography, bento KPI summary card, sequential lever bars, and `prefers-reduced-motion` staggered reveals.
+- **UI Fixes:** Removed light outer wrapper in `page.tsx`, fixed non-circular Tailwind v4 font variables, shortened Quality Bar dropdown labels (`Balanced (Tier 1–2)`, `Cheapest (Tier 1–3)`), and capped non-zero bill reduction display below `100%`.
+- **Verified Flows:** Live AI parse, Neon `Save & Share` scenario link, and spend-tiered CTA branches (`HIGH-SPEND TIER` and `LEAN SPEND`) tested on production.
