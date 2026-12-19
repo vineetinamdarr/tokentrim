@@ -30,3 +30,11 @@
 **Learned:** Recomputing totals server-side inside `POST /api/scenarios` avoids trusting client payloads, graceful fallbacks keep CI green without secrets, and Tailwind v4 requires non-circular font variable names alongside a dark root wrapper in `page.tsx`.
 **Stuck on:** PowerShell truncated a multi-line here-string (switched to string arrays written via `UTF8Encoding($false)`); initial `/api/parse-workload` fallback from deprecated `gemini-2.5-flash` (fixed by migrating to `gemini-3.5-flash-lite`); and a light outer wrapper in `page.tsx` showing behind the new dark cards (removed and bound fonts cleanly).
 **Tomorrow:** Final submission review and desktop/mobile spot-check before the deadline.
+
+## Day 5
+2026-12-19
+**Hours worked:** 1
+**Shipped today:** Finalized README.md with live Vercel URL, Gemini 3.5 Flash-Lite details, fixed Local Setup code fences, and clickable documentation links. Completed final QA pass across live UI, shareable scenarios, and lead capture flows.
+**Learned:** Using relative Markdown links in README keeps repo navigation clean, and writing files via Node avoids PowerShell backtick/paste escaping issues.
+**Stuck on:** PowerShell flattened triple-backtick fences during README update; resolved cleanly via Node fs script.
+**Tomorrow:** Final submission complete.
