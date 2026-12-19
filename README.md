@@ -49,18 +49,19 @@ Deterministic LLM API cost telemetry and optimization engine. Model **18 frontie
 
 1. **Install dependencies**
 
-`ash
+bash
+```
 npm install
-`
+```
 
 2. **Configure environment variables**
 
 Copy .env.example to .env.local and fill in your credentials:
 
-`env
+```env
 DATABASE_URL=postgresql://...
 GEMINI_API_KEY=your_google_ai_studio_key
-`
+```
 
 3. **Initialize Neon PostgreSQL**
 
@@ -68,20 +69,21 @@ Run db/schema.sql against your Neon database to create the scenarios and leads t
 
 4. **Run checks & start dev server**
 
-`ash
+bash
+```
 npm run lint
 npm run typecheck
 npm test
 npm run dev
-`
+```
 
 ---
 
 ## Documentation
 
-- BUILD_LOG.md — Day-by-day engineering log
-- PRICING_SOURCES.md — Official provider pricing references
-- MODEL_TIERS.md — 18-model catalog and tier trade-offs
-- PROMPTS.md — Gemini extraction prompt and schema rules
-- TESTS.md — Deterministic cost engine test cases
-- RETRO.md — Project retrospective and trade-offs
+- [BUILD_LOG.md](BUILD_LOG.md) — Day-by-day engineering log
+- [PRICING_SOURCES.md](PRICING_SOURCES.md) — Official provider pricing references
+- [MODEL_TIERS.md](MODEL_TIERS.md) — 18-model catalog and tier trade-offs
+- [PROMPTS.md](PROMPTS.md) — Gemini extraction prompt and schema rules
+- [TESTS.md](TESTS.md) — Deterministic cost engine test cases
+- [RETRO.md](RETRO.md) — Project retrospective and trade-offs
